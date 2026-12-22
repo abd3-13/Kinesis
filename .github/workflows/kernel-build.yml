@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   build:
-    name: Kinesis miatoll (4.14 / BakaSU / SuSFS / NoMount)
+    name: Kinesis miatoll (4.14 / BakaSU / SuSFS / NoMount / Droidspaces / USB Arsenal)
     runs-on: ubuntu-22.04
     timeout-minutes: 120
     steps:
@@ -189,6 +189,6 @@ jobs:
 
           Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA} with AOSP clang ${LLVM_VER} (LLVM_IAS=1, ld.lld).
 
-          **Stack:** BakaSU (Baka-SU/BakaSU, non-GKI) - SuSFS v2.4.0 - NoMount v2.3 (VFS, no mounts)
+          **Stack:** BakaSU v4.2.0-rc3 (Baka-SU/BakaSU, non-GKI) - SuSFS v2.4.0 - NoMount v2.3 (VFS, no mounts) - Droidspaces v7.6.0 - USB Arsenal v1.8.5
 
           Flash with a custom recovery or any AnyKernel3-aware flasher."

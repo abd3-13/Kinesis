@@ -4,7 +4,7 @@
 ### AnyKernel setup
 # global properties
 properties() { '
-kernel.string=Kinesis (miatoll) - BakaSU + SuSFS + NoMount
+kernel.string=Kinesis (miatoll) - BakaSU v4.2.0-rc3 + SuSFS v2.4.0 + NoMount v2.3 + Droidspaces v7.6.0 + USB Arsenal v1.8.5
 do.devicecheck=1
 do.modules=0
 do.systemless=1

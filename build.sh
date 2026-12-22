@@ -2,7 +2,8 @@
 # Kinesis - miatoll (Redmi Note 9S/9 Pro/9 Pro Max/POCO M2 Pro, sm6250) kernel builder
 #
 #   Linux 4.14.357-openela
-#   BakaSU (Baka-SU/BakaSU, non-GKI legacy driver) + SuSFS v2.4.0 + NoMount
+#   BakaSU v4.2.0-rc3 (Baka-SU/BakaSU, non-GKI legacy driver) + SuSFS v2.4.0
+#   + NoMount v2.3 + Droidspaces v7.6.0 + USB Arsenal v1.8.5
 #
 # Usage:
 #   ./build.sh [-c|--clean] [--no-zip] [--llvm <rXXXXXX>] [--quick] [--jobs N]
@@ -202,18 +203,24 @@ log "kernel image: $KIMG ($(du -h "$KIMG" | cut -f1))"
 
 STAMP=$(date -u +"%Y%m%d")
 KVER=$(make -s kernelversion)
+BAKASU_VER=
+if [ -e "$TOP/KernelSU/.git" ]; then
+  BAKASU_VER=$(git -C "$TOP/KernelSU" describe --abbrev=0 --tags 2>/dev/null || true)
+fi
+BAKASU_VER=${BAKASU_VER:-v4.2.0-rc3}
+STACK="BakaSU ${BAKASU_VER} + SuSFS v2.4.0 + NoMount v2.3 + Droidspaces v7.6.0 + USB Arsenal v1.8.5"
 ZIP="Kinesis-miatoll-BakaSU-${KVER}-${STAMP}.zip"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 cp -a "$TOP/AnyKernel3" "$WORK/ak3"
 cp "$KIMG" "$WORK/ak3/Image.gz"
-sed -i "s|^kernel.string=.*|kernel.string=Kinesis ${KVER} (miatoll) - BakaSU + SuSFS + NoMount|" \
+sed -i "s|^kernel.string=.*|kernel.string=Kinesis ${KVER} (miatoll) - ${STACK}|" \
   "$WORK/ak3/anykernel.sh"
 {
   echo "Kinesis ${KVER} - miatoll (atoll / sm6250)"
   echo "$(clang --version | head -1 | sed 's/ (.*//') + ld.lld"
-  echo "BakaSU + SuSFS v2.4.0 + NoMount"
+  echo "${STACK}"
   echo "built $(date -u +%Y-%m-%dT%H:%MZ) by ${KBUILD_BUILD_USER}"
 } > "$WORK/ak3/version"
 

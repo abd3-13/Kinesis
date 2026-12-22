@@ -5,9 +5,11 @@ Redmi Note 9 Pro Max, Redmi Note 9 Pro (India), POCO M2 Pro
 (`curtana`, `curtana_in`, `excalibur`, `joyeuse`, `gram`).
 
 * Linux **4.14.357-openela**
-* **BakaSU** (`Baka-SU/BakaSU`) — KernelSU kernel driver, non-GKI / legacy mode
+* **BakaSU v4.2.0-rc3** (`Baka-SU/BakaSU`) — KernelSU kernel driver, non-GKI / legacy mode
 * **SuSFS v2.4.0** — with the current *inline hook* integration
-* **NoMount** — VFS-level systemless injection, **no mounts**
+* **NoMount v2.3** — VFS-level systemless injection, **no mounts**
+* **Droidspaces v7.6.0** — container support (namespaces, cgroup CPU/PID/memory/swap limits, devtmpfs)
+* **USB Arsenal v1.8.5** — USB gadget and IPv4 tethering support (NCM, RNDIS, HID, mass storage)
 * AnyKernel3 flashable zip, built by GitHub Actions
 
 ---
@@ -16,10 +18,12 @@ Redmi Note 9 Pro Max, Redmi Note 9 Pro (India), POCO M2 Pro
 
 | Component | Version | Integration |
 | --- | --- | --- |
-| BakaSU kernel driver | `Baka-SU/BakaSU` @ main | `KernelSU/kernel`, linked through `drivers/kernelsu` |
+| BakaSU kernel driver | v4.2.0-rc3 (`Baka-SU/BakaSU` @ main) | `KernelSU/kernel`, linked through `drivers/kernelsu` |
 | SuSFS | v2.4.0 | `fs/susfs.c` + inline hooks (`CONFIG_KSU_SUSFS*`) |
-| NoMount | `maxsteeel/nomount` @ master | `fs/nomount/` (`CONFIG_NOMOUNT`) |
+| NoMount | v2.3 (`maxsteeel/nomount` @ master) | `fs/nomount/` (`CONFIG_NOMOUNT`) |
 | Hook mode | **SuSFS inline hook** | the tracepoint hook is GKI2-only, manual hook is not needed |
+| Droidspaces | v7.6.0 | namespaces + `CONFIG_CGROUP_PIDS`, `FAIR_GROUP_SCHED`, `CFS_BANDWIDTH`, `MEMCG`, `MEMCG_SWAP`, `MEMCG_SWAP_ENABLED`, `DEVTMPFS` |
+| USB Arsenal | v1.8.5 | USB configfs gadget functions (NCM, RNDIS, HID, mass storage) + IPv4 MASQUERADE tethering |
 
 BakaSU is *not* a drop-in KernelSU copy: at build time it greps the tree
 (`KernelSU/kernel/tools/inline_hook_check.mk`) and hard-fails if any of the
@@ -118,7 +122,8 @@ flasher. The installer only replaces the kernel inside `boot` and keeps the
 existing ramdisk.
 
 After the first boot install the **BakaSU manager** (`v4.2.0-rc3` or newer,
-`ReSukiSU_*.apk` from the BakaSU releases) and the **NoMount metamodule**.
+matching the kernel driver version, `ReSukiSU_*.apk` from the BakaSU releases)
+and the **NoMount metamodule**.
 A metamodule (magic-mount or overlayfs) is required by BakaSU v3+ module
 mounting.
 
