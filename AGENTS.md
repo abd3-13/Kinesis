@@ -63,7 +63,8 @@ Quick state for continuing this work in another session or with another agent.
   - `rndis` passed despite an earlier misleading `/proc/config.gz` grep; do
     not touch the RNDIS defconfig.
   - SSH to the phone is intermittent (ping often works; reconnect/retry).
-    Binary is `/data/local/USB-Arsenal/bin/usb-arsenal`; module v1.6.2.
+    Binary is `/data/local/USB-Arsenal/bin/usb-arsenal`; now v1.8.5
+    (updated 2026-12-22).
 
 ## Build status
 
@@ -78,12 +79,23 @@ Quick state for continuing this work in another session or with another agent.
     `HID poll interval (f_hid)` and `ncm`; only optional IPv6 NAT is absent
     (intentionally excluded). "All required features found".
   - No f_ncm/android_usb/configfs errors in dmesg.
-- Build log noise fix `d3a52a922de6` (not pushed yet): `-Werror=designated-init`
-  is GCC-only and clang printed `unknown warning option` for every object.
-  It is now guarded with `ifneq ($(cc-name),clang)` in `Makefile` and the
-  matching `-Wno-error=designated-init` was removed from `build.sh` KCFLAGS.
-  Local clang compile of `kernel/sysctl.o` in `/tmp/opencode/kbuild-check`
+- Build log noise fix `d3a52a922de6` (pushed with docs `51196a760c70` and
+  `cabd347c7643`): `-Werror=designated-init` is GCC-only and clang printed
+  `unknown warning option` for every object. It is now guarded with
+  `ifneq ($(cc-name),clang)` in `Makefile` and the matching
+  `-Wno-error=designated-init` was removed from `build.sh` KCFLAGS. Local
+  clang compile of `kernel/sysctl.o` in `/tmp/opencode/kbuild-check`
   confirmed zero `designated-init` / `unknown-warning-option` diagnostics.
+  Actions run #10 (`51010350859`) was cancelled by the user because run #9
+  already succeeded; do not push again unless a new build is wanted.
+- Tether issue after flash: `usb0` had no IPv4 address because USB Arsenal
+  v1.6.2's old tether monitor only followed ifindex, and starting storage/HID
+  after tether flushed the address while keeping the index (upstream issue
+  #4, fixed by `7558e91` in v1.7.0+). User updated to USB Arsenal v1.8.5.
+  Verified log: `[NET] usb0 lost its address after a rebind; putting it back`;
+  `usb0` has `192.168.42.129/24`; phone-host ping gateway (2.6ms), ping
+  1.1.1.1 (7-16ms), HTTP through USB works. With all three active,
+  `ncm_instances` reads `2` on both marker paths.
 - USB-Arsenal PR patch prep completed in a separate session:
   local branch `xiaomi-ncm` in `/tmp/opencode/USB-Arsenal`, commit
   `9e070fd1e151239b85169a8b1ac4273e5df982eb`, exported patch
