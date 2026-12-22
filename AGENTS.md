@@ -55,7 +55,7 @@ Quick state for continuing this work in another session or with another agent.
   - MUST HAVE all pass (root, configfs, UDC `a600000.dwc3`, own gadget).
   - `mass_storage`, `CD-ROM emulation`, `hid`, `rndis`, IPv4 `NAT` pass.
   - `HID poll interval (f_hid)` missing — fixed by patch `0007`, already in
-    the pushed build run #8 (`50569a8dfd4d`).
+    the pushed build run #8 (`50569a8dfd4d`) and run #9 (`4f8448aa51ee`).
   - `ncm` warned unsafe because `/sys/class/android_usb/f_ncm` exists (the
     Xiaomi MirrorLink device) and no `ncm_instances` marker existed. The f_ncm
     fix above addresses this; verify after flashing the next build that
@@ -64,6 +64,23 @@ Quick state for continuing this work in another session or with another agent.
     not touch the RNDIS defconfig.
   - SSH to the phone is intermittent (ping often works; reconnect/retry).
     Binary is `/data/local/USB-Arsenal/bin/usb-arsenal`; module v1.6.2.
+
+## Build status
+
+- Run #9 (`50999491206`) for commit `4f8448aa51ee` succeeded on
+  2026-12-22 07:46:53 UTC (23m 12s). Artifact: `Kinesis-miatoll-BakaSU`.
+  User is downloading/flashing it; verify `usb-arsenal check` after flash.
+- Build log noise fix `d3a52a922de6` (not pushed yet): `-Werror=designated-init`
+  is GCC-only and clang printed `unknown warning option` for every object.
+  It is now guarded with `ifneq ($(cc-name),clang)` in `Makefile` and the
+  matching `-Wno-error=designated-init` was removed from `build.sh` KCFLAGS.
+  Local clang compile of `kernel/sysctl.o` in `/tmp/opencode/kbuild-check`
+  confirmed zero `designated-init` / `unknown-warning-option` diagnostics.
+- USB-Arsenal PR patch prep completed in a separate session:
+  local branch `xiaomi-ncm` in `/tmp/opencode/USB-Arsenal`, commit
+  `9e070fd1e151239b85169a8b1ac4273e5df982eb`, exported patch
+  `/tmp/opencode/usb-arsenal-pr/0001-kernel-patches-add-Xiaomi-4.14-MirrorLink-f_ncm-supp.patch`.
+  Not pushed, no PR opened without user approval.
 
 ## Notifications used with the user
 
