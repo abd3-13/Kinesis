@@ -25,16 +25,23 @@ Quick state for continuing this work in another session or with another agent.
   call full path). Daemon running; existing containers `alpine-01` and
   `devuan-01` stopped. Source clone for reference:
   `/tmp/opencode/Droidspaces-OSS` (shallow, v7.6.0).
-- `droidspaces check` (2026-12-22): exit 0, all MUST HAVE pass; RECOMMENDED
-  core pass (epoll, signalfd, PTY, devpts, loop, ext4, cgroup v2, cgroup ns).
-  Missing RECOMMENDED: New mount API (5.2+), owner-mapped bind mounts (5.12+),
-  devtmpfs. Missing OPTIONAL: macvlan, IPv6 NAT (intentionally off), memory
-  limit, CPU limit, process limit, user namespaces. FUSE, TUN, overlayfs,
-  netns, bridge, veth, swap limit, CPU accounting and CPU pinning pass.
-- Added to defconfig for Droidspaces: `CONFIG_CGROUP_PIDS=y`,
-  `CONFIG_FAIR_GROUP_SCHED=y`, `CONFIG_CFS_BANDWIDTH=y`,
-  `CONFIG_DEVTMPFS=y` (no `DEVTMPFS_MOUNT`). Still not enabled: `CONFIG_MACVLAN`,
-  `CONFIG_MEMCG*`, `CONFIG_USER_NS`; IPv6 NAT stays off.
+- Before run #12, `droidspaces check` missed RECOMMENDED `devtmpfs` and OPTIONAL
+  CPU/PID/memory limits; run #12 added `CONFIG_CGROUP_PIDS`,
+  `CONFIG_FAIR_GROUP_SCHED`, `CONFIG_CFS_BANDWIDTH`, `CONFIG_DEVTMPFS` (no
+  `DEVTMPFS_MOUNT`). Runtime `droidspaces --json check` after flashing run #12:
+  `devtmpfs=1`, `cpu_limit=1`, `pids_limit=1`, `memory_limit=0`, `macvlan=0`,
+  `ipv6_nat=0`, `user_ns=0`, `requirements_met=1`; still missing RECOMMENDED
+  New mount API (5.2+)/owner-mapped bind mounts (5.12+), both impractical on
+  4.14 (Droidspaces has fallbacks).
+- Memory/swap limit config added to defconfig: `CONFIG_MEMCG=y`,
+  `CONFIG_MEMCG_SWAP=y`, `CONFIG_MEMCG_SWAP_ENABLED=y`. Not yet built/flashed,
+  so `memory_limit` remains `0` until the next build. `CONFIG_MACVLAN` and
+  `CONFIG_USER_NS` stay off; IPv6 NAT stays off.
+- Stack branding (same pending commit): AnyKernel3 `kernel.string`, generated
+  `version` file, workflow release notes and README now list
+  `BakaSU v4.2.0-rc3 + SuSFS v2.4.0 + NoMount v2.3 + Droidspaces v7.6.0 +
+  USB Arsenal v1.8.5`; `build.sh` derives BakaSU version from `KernelSU/.git`
+  (tag created by `tools/prepare-kernelsu-git.sh`) with `v4.2.0-rc3` fallback.
 - `scripts/Kbuild.include`: `CC_OPTION_CFLAGS` now filters out
   `-Wno-error=unknown-warning-option` so clang `cc-option` tests reject
   unknown warning flags (was accepting `-Wmaybe-uninitialized` from qcacld and
@@ -133,6 +140,9 @@ Quick state for continuing this work in another session or with another agent.
   `9e070fd1e151239b85169a8b1ac4273e5df982eb`, exported patch
   `/tmp/opencode/usb-arsenal-pr/0001-kernel-patches-add-Xiaomi-4.14-MirrorLink-f_ncm-supp.patch`.
   Not pushed, no PR opened without user approval.
+- Actions run #12 (`51016963810`) for `0c42310e089e` succeeded; user flashed it
+  and verified boot/features. Monitor was stopped at user request; do not poll
+  or restart monitoring/API checks unless asked.
 
 ## Notifications used with the user
 
