@@ -1655,16 +1655,96 @@ struct ncm_setup_desc {
 
 static struct ncm_setup_desc *_ncm_setup_desc;
 
+/*
+ * Xiaomi's MirrorLink extras (_ncm_setup_desc and the f_ncm device under
+ * android0) exist once per system, but were created and destroyed by every
+ * NCM instance. A second instance, such as a configfs gadget created next to
+ * Android's ncm.0, overwrote the pointer and any instance going away freed
+ * the shared device and work under the other one. Count the instances: create
+ * on the first, tear down after the last. ncm_instances is exposed read-only
+ * on android0 and f_ncm so userspace knows this kernel handles more than one
+ * NCM instance safely.
+ */
+static DEFINE_MUTEX(ncm_uevent_lock);
+static int ncm_instances;
+static bool ncm_android_attr_created;
+static bool ncm_fnc_attr_created;
+
+static ssize_t ncm_instances_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return sprintf(buf, "%d\n", ncm_instances);
+}
+static DEVICE_ATTR_RO(ncm_instances);
+
 #define MIRROR_LINK_STRING_LENGTH_MAX 32
 static void ncm_setup_work(struct work_struct *data)
 {
+	struct ncm_setup_desc *desc = container_of(data,
+			struct ncm_setup_desc, work);
 	char mirror_link_string[MIRROR_LINK_STRING_LENGTH_MAX];
 	char *envp[2] = { mirror_link_string, NULL };
 
 	snprintf(mirror_link_string, MIRROR_LINK_STRING_LENGTH_MAX,
-		"MirrorLink=V%d.%d",
-		_ncm_setup_desc->major, _ncm_setup_desc->minor);
-	kobject_uevent_env(&_ncm_setup_desc->device->kobj, KOBJ_CHANGE, envp);
+		"MirrorLink=V%d.%d", desc->major, desc->minor);
+	kobject_uevent_env(&desc->device->kobj, KOBJ_CHANGE, envp);
+}
+
+/* Called with ncm_uevent_lock held, on the first NCM instance */
+static int ncm_uevent_setup(void)
+{
+	struct device *android_dev;
+	int err;
+
+	_ncm_setup_desc = kzalloc(sizeof(*_ncm_setup_desc), GFP_KERNEL);
+	if (!_ncm_setup_desc)
+		return -ENOMEM;
+	INIT_WORK(&_ncm_setup_desc->work, ncm_setup_work);
+	_ncm_setup_desc->device = create_function_device("f_ncm");
+	if (IS_ERR(_ncm_setup_desc->device)) {
+		err = PTR_ERR(_ncm_setup_desc->device);
+		kfree(_ncm_setup_desc);
+		_ncm_setup_desc = NULL;
+		return err;
+	}
+
+	android_dev = _ncm_setup_desc->device->parent;
+	if (android_dev &&
+	    !device_create_file(android_dev, &dev_attr_ncm_instances))
+		ncm_android_attr_created = true;
+	else
+		pr_debug("usb: f_ncm: failed to create android0/ncm_instances\n");
+	if (!device_create_file(_ncm_setup_desc->device,
+				&dev_attr_ncm_instances))
+		ncm_fnc_attr_created = true;
+	else
+		pr_debug("usb: f_ncm: failed to create f_ncm/ncm_instances\n");
+
+	return 0;
+}
+
+/* Called with ncm_uevent_lock held, once the last NCM instance is gone */
+static void ncm_uevent_cleanup(void)
+{
+	struct device *android_dev;
+
+	if (!_ncm_setup_desc)
+		return;
+
+	cancel_work_sync(&_ncm_setup_desc->work);
+	if (!IS_ERR_OR_NULL(_ncm_setup_desc->device)) {
+		android_dev = _ncm_setup_desc->device->parent;
+		if (ncm_android_attr_created && android_dev)
+			device_remove_file(android_dev, &dev_attr_ncm_instances);
+		if (ncm_fnc_attr_created)
+			device_remove_file(_ncm_setup_desc->device,
+					   &dev_attr_ncm_instances);
+		device_unregister(_ncm_setup_desc->device);
+	}
+	ncm_android_attr_created = false;
+	ncm_fnc_attr_created = false;
+	kfree(_ncm_setup_desc);
+	_ncm_setup_desc = NULL;
 }
 
 int ncm_ctrlrequest(struct usb_composite_dev *cdev,
@@ -1688,15 +1768,14 @@ static void ncm_free_inst(struct usb_function_instance *f)
 {
 	struct f_ncm_opts *opts;
 
+	opts = container_of(f, struct f_ncm_opts, func_inst);
 #ifdef CONFIG_USB_CONFIGFS_UEVENT
-	/* release _ncm_setup_desc related resource */
-	device_destroy(_ncm_setup_desc->device->class,
-		_ncm_setup_desc->device->devt);
-	cancel_work(&_ncm_setup_desc->work);
-	kfree(_ncm_setup_desc);
+	mutex_lock(&ncm_uevent_lock);
+	if (--ncm_instances == 0)
+		ncm_uevent_cleanup();
+	mutex_unlock(&ncm_uevent_lock);
 #endif
 
-	opts = container_of(f, struct f_ncm_opts, func_inst);
 	if (opts->bound)
 		gether_cleanup(netdev_priv(opts->net));
 	else
@@ -1711,6 +1790,9 @@ static struct usb_function_instance *ncm_alloc_inst(void)
 	struct usb_os_desc *descs[1];
 	char *names[1];
 	struct config_group *ncm_interf_group;
+#ifdef CONFIG_USB_CONFIGFS_UEVENT
+	int ret;
+#endif
 
 	opts = kzalloc(sizeof(*opts), GFP_KERNEL);
 	if (!opts)
@@ -1735,17 +1817,21 @@ static struct usb_function_instance *ncm_alloc_inst(void)
 		usb_os_desc_prepare_interf_dir(&opts->func_inst.group, 1, descs,
 					       names, THIS_MODULE);
 	if (IS_ERR(ncm_interf_group)) {
-		ncm_free_inst(&opts->func_inst);
+		free_netdev(opts->net);
+		kfree(opts);
 		return ERR_CAST(ncm_interf_group);
 	}
 	opts->ncm_interf_group = ncm_interf_group;
 
 #ifdef CONFIG_USB_CONFIGFS_UEVENT
-	_ncm_setup_desc = kzalloc(sizeof(*_ncm_setup_desc), GFP_KERNEL);
-	if (!_ncm_setup_desc)
-		return ERR_PTR(-ENOMEM);
-	INIT_WORK(&_ncm_setup_desc->work, ncm_setup_work);
-	_ncm_setup_desc->device = create_function_device("f_ncm");
+	mutex_lock(&ncm_uevent_lock);
+	ncm_instances++;
+	ret = _ncm_setup_desc ? 0 : ncm_uevent_setup();
+	mutex_unlock(&ncm_uevent_lock);
+	if (ret) {
+		ncm_free_inst(&opts->func_inst);
+		return ERR_PTR(ret);
+	}
 #endif
 
 	return &opts->func_inst;
