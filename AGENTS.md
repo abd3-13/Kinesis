@@ -69,7 +69,15 @@ Quick state for continuing this work in another session or with another agent.
 
 - Run #9 (`50999491206`) for commit `4f8448aa51ee` succeeded on
   2026-12-22 07:46:53 UTC (23m 12s). Artifact: `Kinesis-miatoll-BakaSU`.
-  User is downloading/flashing it; verify `usb-arsenal check` after flash.
+  User flashed it; `/proc/version` shows `#1 SMP PREEMPT Tue Dec 22 07:41:30
+  UTC 2026`.
+- Post-flash verification on phone (2026-12-22):
+  - `/sys/class/android_usb/android0/ncm_instances` = `1`
+  - `/sys/class/android_usb/f_ncm/ncm_instances` = `1`
+  - `usb-arsenal check`: all MUST HAVE and all FUNCTIONS pass, including
+    `HID poll interval (f_hid)` and `ncm`; only optional IPv6 NAT is absent
+    (intentionally excluded). "All required features found".
+  - No f_ncm/android_usb/configfs errors in dmesg.
 - Build log noise fix `d3a52a922de6` (not pushed yet): `-Werror=designated-init`
   is GCC-only and clang printed `unknown warning option` for every object.
   It is now guarded with `ifneq ($(cc-name),clang)` in `Makefile` and the
