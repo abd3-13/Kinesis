@@ -31,7 +31,7 @@ QUICK=${QUICK:-0}
 # against; keep the usual 4.14 error promotions from breaking the build.
 KCFLAGS=${KCFLAGS:--Wno-error=unknown-warning-option -Wno-error=implicit-int \
 -Wno-error=implicit-function-declaration -Wno-error=strict-prototypes \
--Wno-error=incompatible-pointer-types -Wno-error=designated-init \
+-Wno-error=incompatible-pointer-types \
 -Wno-error=date-time -Wno-error=return-mismatch -Wno-error=int-conversion \
 -Wno-error=enum-conversion -Wno-error=unused-but-set-variable}
 
