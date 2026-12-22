@@ -12,6 +12,38 @@ Quick state for continuing this work in another session or with another agent.
   - Artifact: `Kinesis-miatoll-BakaSU` (AnyKernel3 zip + sha256)
   - Pushing a commit whose message contains `[release]` publishes a GitHub release.
   - Toolchain: AOSP clang `r596125` (LLVM_IAS=1, ld.lld).
+- `/proc/config.gz` on the phone is **not the running Kinesis config**. This
+  vendor tree hardcodes `arch/arm64/configs/stock_defconfig` (old 4.14.209
+  `-perf`) in `kernel/Makefile` for `IKCONFIG` embedding. Use
+  `droidspaces check` runtime probes or `out/.config` instead of grepping
+  `/proc/config.gz`.
+
+## Droidspaces
+
+- Installed on phone: Droidspaces-OSS v7.6.0, binary
+  `/data/local/Droidspaces/bin/droidspaces` (not in non-interactive SSH PATH;
+  call full path). Daemon running; existing containers `alpine-01` and
+  `devuan-01` stopped. Source clone for reference:
+  `/tmp/opencode/Droidspaces-OSS` (shallow, v7.6.0).
+- `droidspaces check` (2026-12-22): exit 0, all MUST HAVE pass; RECOMMENDED
+  core pass (epoll, signalfd, PTY, devpts, loop, ext4, cgroup v2, cgroup ns).
+  Missing RECOMMENDED: New mount API (5.2+), owner-mapped bind mounts (5.12+),
+  devtmpfs. Missing OPTIONAL: macvlan, IPv6 NAT (intentionally off), memory
+  limit, CPU limit, process limit, user namespaces. FUSE, TUN, overlayfs,
+  netns, bridge, veth, swap limit, CPU accounting and CPU pinning pass.
+- Added to defconfig for Droidspaces: `CONFIG_CGROUP_PIDS=y`,
+  `CONFIG_FAIR_GROUP_SCHED=y`, `CONFIG_CFS_BANDWIDTH=y`,
+  `CONFIG_DEVTMPFS=y` (no `DEVTMPFS_MOUNT`). Still not enabled: `CONFIG_MACVLAN`,
+  `CONFIG_MEMCG*`, `CONFIG_USER_NS`; IPv6 NAT stays off.
+- `scripts/Kbuild.include`: `CC_OPTION_CFLAGS` now filters out
+  `-Wno-error=unknown-warning-option` so clang `cc-option` tests reject
+  unknown warning flags (was accepting `-Wmaybe-uninitialized` from qcacld and
+  techpack Kbuilds, causing warning spam). Verified local make evaluates
+  `cc-option-yn,-Wmaybe-uninitialized` as `n`.
+- Unprivileged containers on 4.14 also need the raw-network-socket patch from
+  droidspaces-backports; systemd 258+ needs its kernel backports. New mount API
+  and owner-mapped bind mounts are not practical on 4.14; Droidspaces has
+  fallbacks.
 
 ## USB Arsenal
 
