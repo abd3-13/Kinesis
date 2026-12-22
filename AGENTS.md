@@ -26,27 +26,44 @@ Quick state for continuing this work in another session or with another agent.
     Windows) and DVD-ROM support for large images.
   - `0007` — f_hid writable `interval` configfs attribute (`hid --interval`).
   - `0008`–`0012` — f_hid lifetime/cdev/refcount/report-descriptor fixes.
-- Skipped:
-  - `0001` (configfs multi-gadget): this Xiaomi `configfs.c` already creates
-    `android%d` devices with `gi->dev`. Not applied because it does not apply
-    as-is; remaining cleanup issue is that `android_device_destroy()` uses
-    `device_destroy()` by shared devt `(0,0)`, so removing any gadget can
-    destroy android0. USB Arsenal keeps its gadget (unbinds but does not
-    remove it), so this is not currently hit.
-  - `0002` (configfs mainline gadget bring-up): Samsung
-    `CONFIG_USB_OLD_CONFIGFS`/`linked_func` only; this tree links functions
-    directly into `cfg->func_list`, so not needed.
-  - `0003` (f_ncm Samsung second-instance fix / `ncm_instances`): Samsung-only
-    extras (`terminal_version`, `mirrorlink`, `_ncm_dev`) are not present in
-    this tree's `drivers/usb/gadget/function/f_ncm.c`. Does not apply.
-- Check on phone: `root@172.16.32.56` was unreachable from this host on
-  2026-12-22 (connection timed out). On the previously flashed build the
-  USB Arsenal check reportedly showed:
-  - `hid_interval` missing (fixed by 0007)
-  - `ncm` unsafe (unexpected: this tree has no Samsung f_ncm code)
-  Run `usb-arsenal check` on the phone after flashing the new build. If NCM is
-  still reported unsafe, inspect `/sys/class/android_usb/android0/` for
-  `terminal_version` / `ncm_instances` and find what is creating it.
+- Adapted from `0001` (configfs multi-gadget): this Xiaomi `configfs.c` already
+  creates `android%d` devices with `gi->dev`, so only the cleanup bug was
+  fixed: `android_device_destroy()` used `device_destroy()` with the shared
+  devt `(0,0)` (could remove android0 instead of the gadget being removed),
+  and `gadgets_drop()` touched `gi` after `config_item_put()`. It now clears
+  `android_device`, calls `device_unregister(dev)`, and destroys before
+  `config_item_put()`. The same `device_unregister` fix is used in the
+  `android_device_create()` error path and for f_ncm's `f_ncm` device.
+- Xiaomi-specific equivalent of `0003` (f_ncm second-instance fix): this tree
+  has no Samsung `terminal_version`/`mirrorlink` code, but under
+  `CONFIG_USB_CONFIGFS_UEVENT` it has the same kind of per-instance shared
+  state: global `_ncm_setup_desc`, a `create_function_device("f_ncm")` child
+  under android0, and `ncm_free_inst()` freeing both for any instance.
+  `drivers/usb/gadget/function/f_ncm.c` now counts instances under
+  `ncm_uevent_lock`, creates `_ncm_setup_desc` and the `f_ncm` device on the
+  first NCM instance, and tears them down (`cancel_work_sync` first) after the
+  last. It exposes the count read-only as `ncm_instances` on both
+  `/sys/class/android_usb/android0/ncm_instances` and
+  `/sys/class/android_usb/f_ncm/ncm_instances`; USB Arsenal's installed v1.6.2
+  binary accepts either path as the "fixed" marker. Also fixed the alloc
+  error path that leaked the netdev.
+  - This tree's `ncm_unwrap_ntb()` already copies datagrams into new skbs and
+    does not have the freed-skb bug from patch `0003`.
+- Check on phone (2026-12-22, reachable again at `root@172.16.32.56`):
+  `usb-arsenal check` on the currently flashed kernel
+  (`4.14.357-kinesis-omega-bpf`, Dec 21 17:44 UTC, before patches 0004-0012):
+  - MUST HAVE all pass (root, configfs, UDC `a600000.dwc3`, own gadget).
+  - `mass_storage`, `CD-ROM emulation`, `hid`, `rndis`, IPv4 `NAT` pass.
+  - `HID poll interval (f_hid)` missing — fixed by patch `0007`, already in
+    the pushed build run #8 (`50569a8dfd4d`).
+  - `ncm` warned unsafe because `/sys/class/android_usb/f_ncm` exists (the
+    Xiaomi MirrorLink device) and no `ncm_instances` marker existed. The f_ncm
+    fix above addresses this; verify after flashing the next build that
+    `ncm` passes and `hid_interval` passes.
+  - `rndis` passed despite an earlier misleading `/proc/config.gz` grep; do
+    not touch the RNDIS defconfig.
+  - SSH to the phone is intermittent (ping often works; reconnect/retry).
+    Binary is `/data/local/USB-Arsenal/bin/usb-arsenal`; module v1.6.2.
 
 ## Notifications used with the user
 
